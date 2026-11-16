@@ -1,3 +1,4 @@
+import { Feather, Ionicons } from "@expo/vector-icons";
 import { useRouter } from "expo-router";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
@@ -8,22 +9,28 @@ export default function GroupsScreen() {
   return (
     <SafeAreaView style={styles.container}>
       <View style={styles.header}>
-        <Text style={styles.title}>My Groups</Text>
-        <Text style={styles.subtitle}>
-          Manage your friends and family groups.
-        </Text>
+        <Text style={styles.title}>Groups</Text>
       </View>
 
       <View style={styles.actions}>
-        <Pressable style={styles.button} onPress={() => router.push("/")}>
-          <Text style={styles.buttonText}>+ Create Group</Text>
+        <Pressable
+          style={styles.button}
+          onPress={() => router.push("/(app)/group/create")}
+        >
+          <Text>
+            <Feather name="plus" size={24} color="#fff" />
+          </Text>
+          <Text style={styles.buttonText}>Create Group</Text>
         </Pressable>
 
         <Pressable
           style={styles.secondaryButton}
           // onPress={() => router.push("")}
         >
-          <Text style={styles.secondaryButtonText}>Join Group</Text>
+          <Text>
+            <Ionicons name="key-outline" size={24} color="#1D684D" />
+          </Text>
+          <Text style={styles.secondaryButtonText}>Join with Code</Text>
         </Pressable>
       </View>
     </SafeAreaView>
@@ -50,31 +57,40 @@ const styles = StyleSheet.create({
     color: "#718076",
   },
   actions: {
+    display: "flex",
+    flexDirection: "row",
+    justifyContent: "space-between",
     marginTop: 30,
     gap: 14,
   },
   button: {
     backgroundColor: "#1D684D",
     padding: 16,
-    borderRadius: 14,
-    alignItems: "center",
+    height: 130,
+    width: 160,
+    borderRadius: 30,
+    alignItems: "flex-start",
+    justifyContent: "center",
   },
   buttonText: {
     color: "#FFFFFF",
-    fontSize: 15,
+    fontSize: 16,
     fontWeight: "700",
   },
   secondaryButton: {
     backgroundColor: "#FFFFFF",
     padding: 16,
-    borderRadius: 14,
-    alignItems: "center",
+    height: 130,
+    width: 160,
+    borderRadius: 30,
+    alignItems: "flex-start",
+    justifyContent: "center",
     borderWidth: 1,
     borderColor: "#1D684D",
   },
   secondaryButtonText: {
     color: "#1D684D",
-    fontSize: 15,
+    fontSize: 16,
     fontWeight: "700",
   },
 });
