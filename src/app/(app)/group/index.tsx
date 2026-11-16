@@ -25,7 +25,7 @@ export default function GroupsScreen() {
 
         <Pressable
           style={styles.secondaryButton}
-          // onPress={() => router.push("")}
+          onPress={() => router.push("/(app)/group/join")}
         >
           <Text>
             <Ionicons name="key-outline" size={24} color="#1D684D" />
