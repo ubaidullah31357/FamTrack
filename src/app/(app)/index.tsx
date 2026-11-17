@@ -132,6 +132,14 @@ export default function HomeScreen() {
               <Text style={styles.buttonText}>Visit Groups</Text>
             )}
           </Pressable>
+
+          <Pressable
+            onPress={() => router.push("/(app)/tracking")}
+            style={styles.button}
+          >
+            <Text style={styles.buttonText}>Open Location Tracking</Text>
+          </Pressable>
+
           <Pressable
             accessibilityRole="button"
             disabled={busy}

@@ -30,6 +30,12 @@
         {
           "backgroundColor": "#F4F7F0"
         }
+      ],
+      [
+        "expo-location",
+        {
+          "locationWhenInUsePermission": "FamTrack needs your location to share it with your family and friends."
+        }
       ]
     ],
     "experiments": {
