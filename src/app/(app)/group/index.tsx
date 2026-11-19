@@ -269,6 +269,19 @@ export default function GroupsScreen() {
                     </View>
                   </View>
                 )}
+                <Pressable
+                  style={styles.mapButton}
+                  onPress={() =>
+                    router.push({
+                      pathname: "/(app)/group/[groupId]/map",
+                      params: {
+                        groupId: group.id,
+                      },
+                    })
+                  }
+                >
+                  <Text style={styles.mapButtonText}>View Live Map</Text>
+                </Pressable>
               </View>
             );
           })}
@@ -574,5 +587,19 @@ const styles = StyleSheet.create({
 
   bottomSpace: {
     height: 20,
+  },
+
+  mapButton: {
+    backgroundColor: "#1D684D",
+    paddingVertical: 12,
+    borderRadius: 10,
+    alignItems: "center",
+    marginTop: 12,
+  },
+
+  mapButtonText: {
+    color: "#FFFFFF",
+    fontWeight: "700",
+    fontSize: 14,
   },
 });

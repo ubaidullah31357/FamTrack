@@ -1,5 +1,3 @@
-import { useEffect, useRef, useState } from "react";
-
 import {
   ActivityIndicator,
   Pressable,
@@ -8,104 +6,11 @@ import {
   View,
 } from "react-native";
 
-import * as Location from "expo-location";
-
-import {
-  getCurrentLocation,
-  requestLocationPermission,
-  startLocationWatcher,
-} from "@/services/locationService";
+import { useLocationTracking } from "@/context/LocationTrackingContext";
 
 export default function TrackingScreen() {
-  const [location, setLocation] = useState<Location.LocationObject | null>(
-    null,
-  );
-
-  const [tracking, setTracking] = useState(false);
-  const [loading, setLoading] = useState(false);
-  const [error, setError] = useState("");
-
-  const subscriptionRef = useRef<Location.LocationSubscription | null>(null);
-
-  const trackingRef = useRef(false);
-  const mountedRef = useRef(true);
-
-  useEffect(() => {
-    mountedRef.current = true;
-
-    return () => {
-      mountedRef.current = false;
-      trackingRef.current = false;
-
-      subscriptionRef.current?.remove();
-      subscriptionRef.current = null;
-    };
-  }, []);
-
-  const handleStartTracking = async () => {
-    if (trackingRef.current || loading) return;
-
-    setLoading(true);
-    setError("");
-
-    try {
-      // 1. Request permission
-      await requestLocationPermission();
-
-      // 2. Get the initial GPS location
-      const currentLocation = await getCurrentLocation();
-
-      if (!mountedRef.current) return;
-
-      setLocation(currentLocation);
-
-      trackingRef.current = true;
-      setTracking(true);
-
-      // 3. Start continuous GPS updates
-      const subscription = await startLocationWatcher(
-        (newLocation) => {
-          if (mountedRef.current && trackingRef.current) {
-            setLocation(newLocation);
-          }
-        },
-        (message) => {
-          if (mountedRef.current) {
-            setError(message);
-          }
-        },
-      );
-
-      // Handle stopping or leaving the screen
-      // while the watcher was being initialized.
-      if (!mountedRef.current || !trackingRef.current) {
-        subscription.remove();
-      } else {
-        subscriptionRef.current = subscription;
-      }
-    } catch (err: any) {
-      trackingRef.current = false;
-
-      if (mountedRef.current) {
-        setTracking(false);
-        setError(err?.message || "Unable to start GPS tracking.");
-      }
-    } finally {
-      if (mountedRef.current) {
-        setLoading(false);
-      }
-    }
-  };
-
-  const handleStopTracking = () => {
-    trackingRef.current = false;
-
-    subscriptionRef.current?.remove();
-    subscriptionRef.current = null;
-
-    setTracking(false);
-    setError("");
-  };
+  const { location, tracking, loading, error, startTracking, stopTracking } =
+    useLocationTracking();
 
   return (
     <View style={styles.container}>
@@ -115,6 +20,7 @@ export default function TrackingScreen() {
         Share your current location with your group.
       </Text>
 
+      {/* Tracking Status Card */}
       <View style={styles.statusCard}>
         <View style={styles.statusRow}>
           <View
@@ -133,11 +39,12 @@ export default function TrackingScreen() {
 
         <Text style={styles.statusDescription}>
           {tracking
-            ? "Your device is receiving location updates."
-            : "Start tracking to get your current GPS location."}
+            ? "Your device is receiving location updates and sharing them with your groups."
+            : "Start tracking to get your current GPS location and share it with your groups."}
         </Text>
       </View>
 
+      {/* Current Location Card */}
       <View style={styles.locationCard}>
         <Text style={styles.cardTitle}>Your Current Location</Text>
 
@@ -172,8 +79,10 @@ export default function TrackingScreen() {
         )}
       </View>
 
+      {/* Error Message */}
       {error ? <Text style={styles.error}>{error}</Text> : null}
 
+      {/* Start / Stop Button */}
       {loading ? (
         <ActivityIndicator size="large" color="#1D684D" />
       ) : (
@@ -184,7 +93,7 @@ export default function TrackingScreen() {
               backgroundColor: tracking ? "#DC2626" : "#1D684D",
             },
           ]}
-          onPress={tracking ? handleStopTracking : handleStartTracking}
+          onPress={tracking ? stopTracking : startTracking}
         >
           <Text style={styles.buttonText}>
             {tracking ? "Stop Tracking" : "Start Tracking"}
@@ -192,9 +101,11 @@ export default function TrackingScreen() {
         </Pressable>
       )}
 
+      {/* Information */}
       <Text style={styles.note}>
-        Location updates are received while FamTrack remains open. Leaving this
-        screen stops tracking.
+        {tracking
+          ? "Your location is being shared with your groups while FamTrack remains open."
+          : "Start tracking to share your current location with your groups."}
       </Text>
     </View>
   );
@@ -207,85 +118,102 @@ const styles = StyleSheet.create({
     padding: 22,
     justifyContent: "center",
   },
+
   heading: {
     fontSize: 27,
     fontWeight: "700",
     color: "#183D2D",
   },
+
   subtitle: {
     fontSize: 14,
     color: "#68786D",
     marginTop: 7,
     marginBottom: 25,
   },
+
   statusCard: {
     backgroundColor: "#FFFFFF",
     padding: 18,
     borderRadius: 16,
     marginBottom: 18,
   },
+
   statusRow: {
     flexDirection: "row",
     alignItems: "center",
   },
+
   statusDot: {
     width: 11,
     height: 11,
     borderRadius: 6,
     marginRight: 9,
   },
+
   statusText: {
     fontSize: 16,
     fontWeight: "700",
     color: "#183D2D",
   },
+
   statusDescription: {
     color: "#68786D",
     marginTop: 10,
     fontSize: 13,
+    lineHeight: 19,
   },
+
   locationCard: {
     backgroundColor: "#FFFFFF",
     padding: 20,
     borderRadius: 16,
     marginBottom: 20,
   },
+
   cardTitle: {
     fontSize: 17,
     fontWeight: "700",
     color: "#183D2D",
     marginBottom: 18,
   },
+
   label: {
     color: "#7B887F",
     fontSize: 12,
     marginTop: 12,
   },
+
   value: {
     color: "#183D2D",
     fontSize: 16,
     fontWeight: "600",
     marginTop: 4,
   },
+
   placeholder: {
     color: "#8A958D",
     fontSize: 14,
   },
+
   button: {
     padding: 17,
     borderRadius: 13,
     alignItems: "center",
   },
+
   buttonText: {
     color: "#FFFFFF",
     fontSize: 16,
     fontWeight: "700",
   },
+
   error: {
     color: "#DC2626",
     marginBottom: 15,
     textAlign: "center",
   },
+
   note: {
     color: "#7B887F",
     fontSize: 12,

@@ -35,7 +35,7 @@ export async function startLocationWatcher(
     {
       accuracy: Location.Accuracy.Balanced,
       distanceInterval: 10,
-      timeInterval: 5000,
+      timeInterval: 10000,
     },
     (location) => {
       onLocationUpdate(location);

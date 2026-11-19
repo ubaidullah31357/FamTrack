@@ -2,6 +2,8 @@ import { Redirect, Stack } from "expo-router";
 
 import { useAuth } from "@/auth/auth-context";
 
+import { LocationTrackingProvider } from "@/context/LocationTrackingContext";
+
 export default function AppLayout() {
   const { user } = useAuth();
 
@@ -9,5 +11,9 @@ export default function AppLayout() {
     return <Redirect href="/(auth)/login" />;
   }
 
-  return <Stack screenOptions={{ headerShown: false }} />;
+  return (
+    <LocationTrackingProvider>
+      <Stack screenOptions={{ headerShown: false }} />
+    </LocationTrackingProvider>
+  );
 }
