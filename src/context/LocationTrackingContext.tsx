@@ -84,6 +84,11 @@ export function LocationTrackingProvider({
       trackingRef.current = false;
       subscriptionRef.current?.remove();
       subscriptionRef.current = null;
+      groupIdsRef.current = [];
+      lastPublishedAtRef.current = 0;
+      setTracking(false);
+      setLocation(null);
+      setError("");
     };
   }, [userId]);
 
@@ -194,11 +199,15 @@ export function LocationTrackingProvider({
     setError("");
 
     try {
-      if (userId && groupIdsRef.current.length > 0) {
-        await removeMyLocationsFromGroups(userId, groupIdsRef.current);
-      }
+      if (userId) {
+        const groupIds =
+          groupIdsRef.current.length > 0
+            ? groupIdsRef.current
+            : await getMyGroupIds(userId);
 
-      groupIdsRef.current = [];
+        await removeMyLocationsFromGroups(userId, groupIds);
+        groupIdsRef.current = [];
+      }
     } catch (err) {
       console.error("Location removal error:", err);
       setError("Tracking stopped, but location cleanup failed.");

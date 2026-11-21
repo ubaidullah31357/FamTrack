@@ -1,13 +1,11 @@
 import { Ionicons } from "@expo/vector-icons";
-import { signOut } from "firebase/auth";
 import { Alert, Pressable, StyleSheet, Text, View } from "react-native";
 
 import { useAuth } from "@/auth/auth-context";
-import { auth } from "@/auth/firebase";
 import { useLocationTracking } from "@/context/LocationTrackingContext";
 
 export default function MeScreen() {
-  const { user } = useAuth();
+  const { user, signOut } = useAuth();
   const { tracking, loading, startTracking, stopTracking } =
     useLocationTracking();
 
@@ -22,11 +20,8 @@ export default function MeScreen() {
         style: "destructive",
         onPress: async () => {
           try {
-            if (tracking) {
-              await stopTracking();
-            }
-
-            await signOut(auth);
+            await stopTracking();
+            await signOut();
           } catch (error) {
             console.error("Logout error:", error);
             Alert.alert("Error", "Unable to log out. Please try again.");

@@ -52,32 +52,52 @@ export async function createGroup(
   userId: string,
   description: string = "",
 ) {
-  const inviteCode = Math.random().toString(36).substring(2, 10).toUpperCase();
+  for (let attempt = 0; attempt < 5; attempt += 1) {
+    const randomPart = Math.random().toString(36).substring(2, 7).toUpperCase();
+    const timePart = Date.now().toString(36).slice(-3).toUpperCase();
+    const inviteCode = `${randomPart}${timePart}`.replace(/[^A-Z0-9]/g, "");
+    const groupRef = doc(collection(db, "groups"));
+    const inviteRef = doc(db, "groupInvites", inviteCode);
 
-  const groupRef = doc(collection(db, "groups"));
+    try {
+      await runTransaction(db, async (transaction) => {
+        const existingInvite = await transaction.get(inviteRef);
+        if (existingInvite.exists()) {
+          throw new Error("INVITE_CODE_COLLISION");
+        }
 
-  const inviteRef = doc(db, "groupInvites", inviteCode);
+        transaction.set(groupRef, {
+          name: name.trim(),
+          description: description.trim(),
+          createdBy: userId,
+          inviteCode,
+          memberIds: [userId],
+          createdAt: serverTimestamp(),
+        });
 
-  await runTransaction(db, async (transaction) => {
-    transaction.set(groupRef, {
-      name: name.trim(),
-      description: description.trim(),
-      createdBy: userId,
-      inviteCode,
-      memberIds: [userId],
-      createdAt: serverTimestamp(),
-    });
+        transaction.set(inviteRef, {
+          groupId: groupRef.id,
+          createdBy: userId,
+        });
+      });
 
-    transaction.set(inviteRef, {
-      groupId: groupRef.id,
-      createdBy: userId,
-    });
-  });
+      return {
+        groupId: groupRef.id,
+        inviteCode,
+      };
+    } catch (error) {
+      if (
+        !(error instanceof Error) ||
+        error.message !== "INVITE_CODE_COLLISION"
+      ) {
+        throw error;
+      }
+    }
+  }
 
-  return {
-    groupId: groupRef.id,
-    inviteCode,
-  };
+  throw new Error(
+    "Unable to generate a unique invitation code. Please try again.",
+  );
 }
 
 export async function joinGroup(inviteCode: string, userId: string) {

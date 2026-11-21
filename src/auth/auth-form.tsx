@@ -1,5 +1,6 @@
 import { Link } from "expo-router";
 import { useState } from "react";
+import { Ionicons } from "@expo/vector-icons";
 import {
   ActivityIndicator,
   Keyboard,
@@ -29,6 +30,7 @@ export function AuthForm({ mode }: AuthFormProps) {
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [passwordVisible, setPasswordVisible] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
@@ -146,26 +148,44 @@ export function AuthForm({ mode }: AuthFormProps) {
 
                 <View style={styles.fieldGroup}>
                   <Text style={styles.label}>Password</Text>
-                  <TextInput
-                    accessibilityLabel="Password"
-                    autoCapitalize="none"
-                    autoComplete={
-                      isRegister ? "new-password" : "current-password"
-                    }
-                    onChangeText={setPassword}
-                    onSubmitEditing={() => void handleSubmit()}
-                    placeholder={
-                      isRegister
-                        ? "At least 6 characters"
-                        : "Enter your password"
-                    }
-                    placeholderTextColor="#98A49B"
-                    returnKeyType="done"
-                    secureTextEntry
-                    style={styles.input}
-                    textContentType={isRegister ? "newPassword" : "password"}
-                    value={password}
-                  />
+                  <View style={styles.passwordInputContainer}>
+                    <TextInput
+                      accessibilityLabel="Password"
+                      autoCapitalize="none"
+                      autoComplete={
+                        isRegister ? "new-password" : "current-password"
+                      }
+                      onChangeText={setPassword}
+                      onSubmitEditing={() => void handleSubmit()}
+                      placeholder={
+                        isRegister
+                          ? "At least 6 characters"
+                          : "Enter your password"
+                      }
+                      placeholderTextColor="#98A49B"
+                      returnKeyType="done"
+                      secureTextEntry={!passwordVisible}
+                      style={styles.passwordInput}
+                      textContentType={isRegister ? "newPassword" : "password"}
+                      value={password}
+                    />
+                    <Pressable
+                      accessibilityRole="button"
+                      accessibilityLabel={
+                        passwordVisible ? "Hide password" : "Show password"
+                      }
+                      accessibilityState={{ selected: passwordVisible }}
+                      hitSlop={8}
+                      onPress={() => setPasswordVisible((visible) => !visible)}
+                      style={styles.passwordToggle}
+                    >
+                      <Ionicons
+                        name={passwordVisible ? "eye-off-outline" : "eye-outline"}
+                        size={21}
+                        color="#64756A"
+                      />
+                    </Pressable>
+                  </View>
                 </View>
 
                 {error && (
@@ -303,6 +323,29 @@ const styles = StyleSheet.create({
     color: "#1A3024",
     fontSize: 15,
     backgroundColor: "#FBFCFA",
+  },
+  passwordInputContainer: {
+    position: "relative",
+  },
+  passwordInput: {
+    minHeight: 54,
+    borderColor: "#E1E9E1",
+    borderWidth: 1,
+    borderRadius: 14,
+    paddingLeft: 14,
+    paddingRight: 52,
+    color: "#1A3024",
+    fontSize: 15,
+    backgroundColor: "#FBFCFA",
+  },
+  passwordToggle: {
+    position: "absolute",
+    right: 10,
+    top: 8,
+    width: 38,
+    height: 38,
+    alignItems: "center",
+    justifyContent: "center",
   },
   error: {
     color: "#B42318",

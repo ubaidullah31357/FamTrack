@@ -2,8 +2,136 @@ rules_version = '2';
 
 service cloud.firestore {
   match /databases/{database}/documents {
-    match /users/{userId} {
-      allow read, write: if request.auth != null && request.auth.uid == userId;
+
+    function isSignedIn() {
+      return request.auth != null;
     }
+
+match /users/{userId} {
+  allow create: if request.auth != null
+    && request.auth.uid == userId;
+
+  allow read: if request.auth != null
+    && request.auth.uid == userId;
+
+  allow update: if request.auth != null
+    && request.auth.uid == userId;
+
+  allow delete: if false;
+}
+    match /groups/{groupId} {
+
+      allow create: if isSignedIn()
+        && request.resource.data.createdBy == request.auth.uid
+        && request.resource.data.memberIds == [request.auth.uid]
+        && request.resource.data.name is string
+        && request.resource.data.name.size() >= 3
+        && request.resource.data.inviteCode is string
+        && request.resource.data.createdAt == request.time;
+
+      allow read: if isSignedIn()
+        && request.auth.uid in resource.data.memberIds;
+
+      // Allow a user to add only their own UID.
+      allow update: if isSignedIn()
+       && request.resource.data.diff(resource.data)
+      .affectedKeys().hasOnly(['memberIds'])
+  && (
+    // Allow a user to join a group
+    (
+      request.resource.data.memberIds.hasAll(
+        resource.data.memberIds
+      )
+      && request.resource.data.memberIds.hasAll(
+        [request.auth.uid]
+      )
+      && request.resource.data.memberIds.size()
+        == resource.data.memberIds.size() + 1
+    )
+
+    ||
+
+    // Allow a non-creator to leave a group
+    (
+      resource.data.createdBy != request.auth.uid
+      && resource.data.memberIds.hasAll(
+        [request.auth.uid]
+      )
+      && resource.data.memberIds.hasAll(
+        request.resource.data.memberIds
+      )
+      && !request.resource.data.memberIds.hasAll(
+        [request.auth.uid]
+      )
+      && request.resource.data.memberIds.size()
+        == resource.data.memberIds.size() - 1
+    )
+  );
+    }
+
+    match /groupInvites/{inviteCode} {
+
+      // Only allow reading a specific invitation document.
+      allow get: if isSignedIn();
+
+      allow list: if false;
+
+      // Invitation must point to a group created in the same transaction.
+      allow create: if isSignedIn()
+        && request.resource.data.createdBy == request.auth.uid
+        && getAfter(
+          /databases/$(database)/documents/groups/$(request.resource.data.groupId)
+        ).data.createdBy == request.auth.uid
+        && getAfter(
+          /databases/$(database)/documents/groups/$(request.resource.data.groupId)
+        ).data.inviteCode == inviteCode;
+
+      allow update, delete: if false;
+    }
+
+    
+function isGroupMember(groupId) {
+  return request.auth != null
+    && exists(
+      /databases/$(database)/documents/groups/$(groupId)
+    )
+    && request.auth.uid in get(
+      /databases/$(database)/documents/groups/$(groupId)
+    ).data.memberIds;
+}
+
+match /groups/{groupId}/locations/{userId} {
+
+  // Only members of this group can see its locations.
+  allow read: if isGroupMember(groupId);
+
+  // A user can create or update only their own location.
+  allow create, update: if isGroupMember(groupId)
+    && request.auth.uid == userId
+    && request.resource.data.keys().hasOnly([
+      'userId',
+      'latitude',
+      'longitude',
+      'accuracy',
+      'updatedAt'
+    ])
+    && request.resource.data.keys().hasAll([
+      'userId',
+      'latitude',
+      'longitude',
+      'accuracy',
+      'updatedAt'
+    ])
+    && request.resource.data.userId == userId
+    && request.resource.data.latitude is number
+    && request.resource.data.longitude is number
+    && request.resource.data.accuracy is number
+    && request.resource.data.updatedAt == request.time;
+
+  // A user can delete only their own location.
+  allow delete: if isGroupMember(groupId)
+    && request.auth.uid == userId;
+}
+
   }
 }

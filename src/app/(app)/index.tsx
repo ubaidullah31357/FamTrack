@@ -1,4 +1,6 @@
-import { useState } from "react";
+import { Ionicons } from "@expo/vector-icons";
+import { useRouter } from "expo-router";
+import { useEffect, useState } from "react";
 import {
   ActivityIndicator,
   Pressable,
@@ -9,43 +11,35 @@ import {
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
-import { getAuthErrorMessage, useAuth } from "@/auth/auth-context";
-import { useRouter } from "expo-router";
-
-function getInitials(name: string | null | undefined) {
-  const parts = name?.trim().split(/\s+/).filter(Boolean) ?? [];
-  return (
-    parts
-      .slice(0, 2)
-      .map((part) => part[0].toUpperCase())
-      .join("") || "F"
-  );
-}
+import { useAuth } from "@/auth/auth-context";
+import { useLocationTracking } from "@/context/LocationTrackingContext";
+import { Group, listenToMyGroups } from "@/services/groupService";
 
 export default function HomeScreen() {
-  const { user, signOut } = useAuth();
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const createdAt = user?.metadata.creationTime
-    ? new Date(user.metadata.creationTime).toLocaleDateString(undefined, {
-        year: "numeric",
-        month: "long",
-        day: "numeric",
-      })
-    : "Not available";
-
   const router = useRouter();
+  const { user } = useAuth();
+  const { location, tracking, loading, error, startTracking, stopTracking } =
+    useLocationTracking();
 
-  const handleSignOut = async () => {
-    setError(null);
-    setBusy(true);
-    try {
-      await signOut();
-    } catch (signOutError) {
-      setError(getAuthErrorMessage(signOutError));
-      setBusy(false);
+  const [groups, setGroups] = useState<Group[]>([]);
+  const [groupsLoading, setGroupsLoading] = useState(true);
+
+  useEffect(() => {
+    if (!user?.uid) {
+      return;
     }
-  };
+
+    return listenToMyGroups(
+      user.uid,
+      (updatedGroups) => {
+        setGroups(updatedGroups);
+        setGroupsLoading(false);
+      },
+      () => setGroupsLoading(false),
+    );
+  }, [user?.uid]);
+
+  const firstName = user?.displayName?.trim().split(/\s+/)[0] || "there";
 
   return (
     <SafeAreaView style={styles.safeArea}>
@@ -53,108 +47,176 @@ export default function HomeScreen() {
         contentContainerStyle={styles.container}
         showsVerticalScrollIndicator={false}
       >
-        <View style={styles.content}>
-          <View style={styles.header}>
-            <View>
-              <Text style={styles.eyebrow}>FAMTRACK ACCOUNT</Text>
-              <Text style={styles.title}>Your profile</Text>
-            </View>
-            <View accessibilityLabel="Profile initials" style={styles.avatar}>
-              <Text style={styles.avatarText}>
-                {getInitials(user?.displayName)}
-              </Text>
-            </View>
+        <View style={styles.header}>
+          <View>
+            <Text style={styles.eyebrow}>FAMTRACK</Text>
+            <Text style={styles.title}>Hi, {firstName}</Text>
           </View>
-
-          <View style={styles.welcomeCard}>
-            <Text style={styles.welcomeEyebrow}>YOU’RE ALL SET</Text>
-            <Text style={styles.welcomeTitle}>
-              Welcome
-              {user?.displayName
-                ? `, ${user.displayName.split(" ")[0]}`
-                : " to FamTrack"}
-              !
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Open profile"
+            onPress={() => router.push("/(app)/profile")}
+            style={({ pressed }) => [
+              styles.avatar,
+              pressed && styles.avatarPressed,
+            ]}
+          >
+            <Text style={styles.avatarText}>
+              {(firstName[0] || "F").toUpperCase()}
             </Text>
-            <Text style={styles.welcomeDescription}>
-              Your account is ready. Here are the details associated with your
-              profile.
+          </Pressable>
+        </View>
+
+        <View
+          style={[
+            styles.sharingCard,
+            tracking ? styles.sharingCardActive : styles.sharingCardInactive,
+          ]}
+        >
+          <View style={styles.sharingHeader}>
+            <View
+              style={[
+                styles.statusDot,
+                { backgroundColor: tracking ? "#86D6A5" : "#C9D7CE" },
+              ]}
+            />
+            <Text style={styles.statusLabel}>
+              {tracking ? "Location sharing is active" : "Location sharing is off"}
             </Text>
           </View>
 
-          <View style={styles.detailsCard}>
-            <Text style={styles.sectionTitle}>Account details</Text>
-            <View style={styles.detailRow}>
-              <Text style={styles.detailLabel}>Full name</Text>
-              <Text style={styles.detailValue}>
-                {user?.displayName || "Not set"}
-              </Text>
-            </View>
-            <View style={styles.separator} />
-            <View style={styles.detailRow}>
-              <Text style={styles.detailLabel}>Email address</Text>
-              <Text selectable style={styles.detailValue}>
-                {user?.email || "Not available"}
-              </Text>
-            </View>
-            <View style={styles.separator} />
-            <View style={styles.detailRow}>
-              <Text style={styles.detailLabel}>Member since</Text>
-              <Text style={styles.detailValue}>{createdAt}</Text>
-            </View>
-            <View style={styles.separator} />
-            <View style={styles.detailRow}>
-              <Text style={styles.detailLabel}>Account ID</Text>
-              <Text selectable style={styles.accountId}>
-                {user?.uid || "Not available"}
-              </Text>
-            </View>
-          </View>
-
-          {error && (
-            <Text accessibilityLiveRegion="polite" style={styles.error}>
-              {error}
+          {location && (
+            <Text style={styles.locationSummary}>
+              Updated {new Date(location.timestamp).toLocaleTimeString()}
             </Text>
           )}
 
+          {error ? <Text style={styles.errorText}>{error}</Text> : null}
+
           <Pressable
             accessibilityRole="button"
-            disabled={busy}
+            disabled={loading}
+            onPress={tracking ? stopTracking : startTracking}
+            style={({ pressed }) => [
+              styles.sharingButton,
+              pressed && !loading && styles.sharingButtonPressed,
+              loading && styles.disabled,
+            ]}
+          >
+            {loading ? (
+              <ActivityIndicator color="#FFFFFF" />
+            ) : (
+              <>
+                <Ionicons
+                  name={tracking ? "pause-circle-outline" : "navigate-outline"}
+                  size={20}
+                  color="#FFFFFF"
+                />
+                <Text style={styles.sharingButtonText}>
+                  {tracking ? "Stop sharing" : "Start sharing"}
+                </Text>
+              </>
+            )}
+          </Pressable>
+        </View>
+
+        <Pressable
+          accessibilityRole="button"
+          onPress={() => router.push("/(app)/map")}
+          style={({ pressed }) => [
+            styles.mapCard,
+            pressed && styles.cardPressed,
+          ]}
+        >
+          <View style={styles.mapIcon}>
+            <Ionicons name="map-outline" size={25} color="#1D684D" />
+          </View>
+          <View style={styles.mapContent}>
+            <Text style={styles.mapTitle}>Open live map</Text>
+            <Text style={styles.mapDescription}>
+              See where the people in your groups are sharing.
+            </Text>
+          </View>
+          <Ionicons name="chevron-forward" size={21} color="#819087" />
+        </Pressable>
+
+        <View style={styles.sectionHeader}>
+          <Text style={styles.sectionTitle}>Your groups</Text>
+          <Pressable
+            accessibilityRole="button"
             onPress={() => router.push("/(app)/group")}
-            style={({ pressed }) => [
-              styles.button,
-              pressed && !busy && styles.buttonPressed,
-              busy && styles.buttonDisabled,
-            ]}
           >
-            {busy ? (
-              <ActivityIndicator color="#1D684D" />
-            ) : (
-              <Text style={styles.buttonText}>Visit Groups</Text>
-            )}
+            <Text style={styles.sectionLink}>View all</Text>
           </Pressable>
+        </View>
 
-          <Pressable
-            onPress={() => router.push("/(app)/tracking")}
-            style={styles.button}
-          >
-            <Text style={styles.buttonText}>Open Location Tracking</Text>
-          </Pressable>
+        {groupsLoading ? (
+          <View style={styles.sectionState}>
+            <ActivityIndicator color="#1D684D" />
+          </View>
+        ) : groups.length === 0 ? (
+          <View style={styles.emptyCard}>
+            <View style={styles.emptyIcon}>
+              <Ionicons name="people-outline" size={28} color="#1D684D" />
+            </View>
+            <Text style={styles.emptyTitle}>No groups yet</Text>
+            <Text style={styles.emptyDescription}>
+              Create or join a group to start sharing locations.
+            </Text>
+          </View>
+        ) : (
+          groups.slice(0, 3).map((group) => (
+            <Pressable
+              key={group.id}
+              accessibilityRole="button"
+              onPress={() =>
+                router.push({
+                  pathname: "/(app)/group/[groupId]/map",
+                  params: { groupId: group.id },
+                })
+              }
+              style={({ pressed }) => [
+                styles.groupCard,
+                pressed && styles.cardPressed,
+              ]}
+            >
+              <View style={styles.groupIcon}>
+                <Ionicons name="people" size={21} color="#1D684D" />
+              </View>
+              <View style={styles.groupContent}>
+                <Text style={styles.groupName}>{group.name}</Text>
+                <Text style={styles.groupMeta}>
+                  {group.memberIds?.length ?? 0}{" "}
+                  {(group.memberIds?.length ?? 0) === 1 ? "member" : "members"}
+                </Text>
+              </View>
+              <Ionicons name="chevron-forward" size={20} color="#819087" />
+            </Pressable>
+          ))
+        )}
 
+        <View style={styles.quickActions}>
           <Pressable
             accessibilityRole="button"
-            disabled={busy}
-            onPress={handleSignOut}
+            onPress={() => router.push("/(app)/group/create")}
             style={({ pressed }) => [
-              styles.button,
-              pressed && !busy && styles.buttonPressed,
-              busy && styles.buttonDisabled,
+              styles.quickAction,
+              pressed && styles.cardPressed,
             ]}
           >
-            {busy ? (
-              <ActivityIndicator color="#1D684D" />
-            ) : (
-              <Text style={styles.buttonText}>Sign out</Text>
-            )}
+            <Ionicons name="add-circle-outline" size={22} color="#1D684D" />
+            <Text style={styles.quickActionText}>Create</Text>
+          </Pressable>
+          <Pressable
+            accessibilityRole="button"
+            onPress={() => router.push("/(app)/group/join")}
+            style={({ pressed }) => [
+              styles.quickAction,
+              pressed && styles.cardPressed,
+            ]}
+          >
+            <Ionicons name="key-outline" size={22} color="#1D684D" />
+            <Text style={styles.quickActionText}>Join</Text>
           </Pressable>
         </View>
       </ScrollView>
@@ -163,27 +225,21 @@ export default function HomeScreen() {
 }
 
 const styles = StyleSheet.create({
-  safeArea: {
-    flex: 1,
-    backgroundColor: "#F4F7F0",
-  },
+  safeArea: { flex: 1, backgroundColor: "#F4F7F0" },
   container: {
     flexGrow: 1,
-    justifyContent: "center",
-    paddingHorizontal: 22,
-    paddingVertical: 28,
-  },
-  content: {
     width: "100%",
     maxWidth: 480,
     alignSelf: "center",
-    gap: 18,
+    paddingHorizontal: 20,
+    paddingTop: 18,
+    paddingBottom: 110,
+    gap: 16,
   },
   header: {
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
-    marginBottom: 3,
   },
   eyebrow: {
     color: "#4C8064",
@@ -193,106 +249,165 @@ const styles = StyleSheet.create({
   },
   title: {
     color: "#18392B",
-    fontSize: 30,
+    fontSize: 29,
     fontWeight: "800",
-    marginTop: 5,
+    marginTop: 4,
   },
   avatar: {
-    width: 52,
-    height: 52,
-    borderRadius: 18,
+    width: 48,
+    height: 48,
+    borderRadius: 16,
     backgroundColor: "#DDEBDD",
     alignItems: "center",
     justifyContent: "center",
   },
-  avatarText: {
-    color: "#1D684D",
-    fontSize: 17,
-    fontWeight: "800",
-  },
-  welcomeCard: {
-    padding: 22,
+  avatarPressed: { opacity: 0.75 },
+  avatarText: { color: "#1D684D", fontSize: 17, fontWeight: "800" },
+  sharingCard: {
     borderRadius: 22,
-    backgroundColor: "#1D684D",
-    gap: 9,
+    padding: 18,
   },
-  welcomeEyebrow: {
-    color: "#C8E4CF",
-    fontSize: 10,
-    fontWeight: "800",
-    letterSpacing: 1.4,
+  sharingCardActive: { backgroundColor: "#1D684D" },
+  sharingCardInactive: { backgroundColor: "#3F5F50" },
+  sharingHeader: {
+    flexDirection: "row",
+    alignItems: "center",
   },
-  welcomeTitle: {
-    color: "#FFFFFF",
-    fontSize: 23,
-    lineHeight: 30,
-    fontWeight: "800",
+  statusDot: {
+    width: 9,
+    height: 9,
+    borderRadius: 5,
+    marginRight: 9,
   },
-  welcomeDescription: {
-    color: "#E1F0E4",
-    fontSize: 14,
-    lineHeight: 21,
-  },
-  detailsCard: {
-    backgroundColor: "#FFFFFF",
-    borderRadius: 22,
-    borderWidth: 1,
-    borderColor: "#E8EEE7",
-    paddingHorizontal: 20,
-    paddingTop: 20,
-  },
-  sectionTitle: {
-    color: "#1A3024",
-    fontSize: 17,
-    fontWeight: "800",
-    marginBottom: 6,
-  },
-  detailRow: {
-    paddingVertical: 14,
-    gap: 5,
-  },
-  detailLabel: {
-    color: "#758279",
+  statusLabel: { color: "#FFFFFF", fontSize: 16, fontWeight: "800" },
+  locationSummary: {
+    color: "#DCEADF",
     fontSize: 12,
-    fontWeight: "600",
+    marginTop: 8,
   },
-  detailValue: {
-    color: "#263D30",
-    fontSize: 15,
-    fontWeight: "700",
-  },
-  accountId: {
-    color: "#263D30",
+  errorText: {
+    color: "#FFE1DE",
     fontSize: 12,
-    fontWeight: "600",
+    lineHeight: 18,
+    marginTop: 8,
   },
-  separator: {
-    height: 1,
-    backgroundColor: "#EDF1EC",
-  },
-  error: {
-    color: "#B42318",
-    fontSize: 13,
-    lineHeight: 19,
-  },
-  button: {
+  sharingButton: {
+    minHeight: 48,
+    borderRadius: 14,
+    backgroundColor: "rgba(255,255,255,0.16)",
+    marginTop: 16,
+    flexDirection: "row",
     alignItems: "center",
     justifyContent: "center",
-    minHeight: 54,
-    borderRadius: 15,
-    borderWidth: 1,
-    borderColor: "#D5E2D6",
+    gap: 8,
+  },
+  sharingButtonPressed: { opacity: 0.8 },
+  disabled: { opacity: 0.65 },
+  sharingButtonText: { color: "#FFFFFF", fontSize: 15, fontWeight: "800" },
+  mapCard: {
+    minHeight: 82,
+    borderRadius: 18,
     backgroundColor: "#FFFFFF",
+    borderWidth: 1,
+    borderColor: "#E8EEE7",
+    padding: 14,
+    flexDirection: "row",
+    alignItems: "center",
   },
-  buttonPressed: {
-    backgroundColor: "#F0F6F0",
+  cardPressed: { opacity: 0.72 },
+  mapIcon: {
+    width: 48,
+    height: 48,
+    borderRadius: 15,
+    backgroundColor: "#E9F3EC",
+    alignItems: "center",
+    justifyContent: "center",
   },
-  buttonDisabled: {
-    opacity: 0.65,
+  mapContent: { flex: 1, marginHorizontal: 12 },
+  mapTitle: { color: "#18392B", fontSize: 16, fontWeight: "800" },
+  mapDescription: {
+    color: "#718076",
+    fontSize: 12,
+    lineHeight: 17,
+    marginTop: 3,
   },
-  buttonText: {
-    color: "#1D684D",
-    fontSize: 15,
+  sectionHeader: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    marginTop: 2,
+  },
+  sectionTitle: { color: "#18392B", fontSize: 18, fontWeight: "800" },
+  sectionLink: { color: "#1D684D", fontSize: 13, fontWeight: "800" },
+  sectionState: {
+    height: 70,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  emptyCard: {
+    backgroundColor: "#FFFFFF",
+    borderRadius: 18,
+    borderWidth: 1,
+    borderColor: "#E8EEE7",
+    padding: 18,
+    alignItems: "center",
+  },
+  emptyIcon: {
+    width: 52,
+    height: 52,
+    borderRadius: 16,
+    backgroundColor: "#E9F3EC",
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  emptyTitle: {
+    color: "#18392B",
+    fontSize: 16,
     fontWeight: "800",
+    marginTop: 10,
   },
+  emptyDescription: {
+    color: "#718076",
+    fontSize: 12,
+    marginTop: 4,
+    textAlign: "center",
+  },
+  groupCard: {
+    minHeight: 68,
+    borderRadius: 18,
+    backgroundColor: "#FFFFFF",
+    borderWidth: 1,
+    borderColor: "#E8EEE7",
+    paddingHorizontal: 14,
+    flexDirection: "row",
+    alignItems: "center",
+  },
+  groupIcon: {
+    width: 42,
+    height: 42,
+    borderRadius: 13,
+    backgroundColor: "#E9F3EC",
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  groupContent: { flex: 1, marginHorizontal: 12 },
+  groupName: { color: "#18392B", fontSize: 15, fontWeight: "800" },
+  groupMeta: { color: "#819087", fontSize: 12, marginTop: 3 },
+  quickActions: {
+    flexDirection: "row",
+    gap: 12,
+  },
+  quickAction: {
+    flex: 1,
+    minHeight: 58,
+    borderRadius: 16,
+    backgroundColor: "#FFFFFF",
+    borderWidth: 1,
+    borderColor: "#D8E4DA",
+    alignItems: "center",
+    justifyContent: "center",
+    flexDirection: "row",
+    gap: 7,
+  },
+  quickActionText: { color: "#1D684D", fontSize: 14, fontWeight: "800" },
 });

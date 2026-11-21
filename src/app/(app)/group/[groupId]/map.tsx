@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 
 import { ActivityIndicator, StyleSheet, Text, View } from "react-native";
 
@@ -20,8 +20,25 @@ export default function GroupMapScreen() {
 
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+  const [now, setNow] = useState(0);
 
   const mapRef = useRef<MapView>(null);
+  const activeLocations = useMemo(
+    () =>
+      locations.filter((item) => {
+        if (!item.updatedAt) return true;
+        return now - item.updatedAt.toMillis() < 5 * 60 * 1000;
+      }),
+    [locations, now],
+  );
+
+  useEffect(() => {
+    const updateClock = () => setNow(Date.now());
+    updateClock();
+
+    const interval = setInterval(updateClock, 60 * 1000);
+    return () => clearInterval(interval);
+  }, []);
 
   // Listen to group location changes
 
@@ -56,9 +73,9 @@ export default function GroupMapScreen() {
 
   // Adjust the map to show all available members
   useEffect(() => {
-    if (locations.length === 0) return;
+    if (activeLocations.length === 0) return;
 
-    const coordinates = locations.map((item) => ({
+    const coordinates = activeLocations.map((item) => ({
       latitude: item.latitude,
       longitude: item.longitude,
     }));
@@ -72,7 +89,7 @@ export default function GroupMapScreen() {
       },
       animated: true,
     });
-  }, [locations]);
+  }, [activeLocations]);
 
   if (loading) {
     return (
@@ -91,7 +108,7 @@ export default function GroupMapScreen() {
     );
   }
 
-  if (locations.length === 0) {
+  if (activeLocations.length === 0) {
     return (
       <View style={styles.center}>
         <Text style={styles.emptyTitle}>No Shared Locations Yet</Text>
@@ -112,8 +129,8 @@ export default function GroupMapScreen() {
         <Text style={styles.heading}>Live Group Locations</Text>
 
         <Text style={styles.subtitle}>
-          {locations.length} member
-          {locations.length === 1 ? "" : "s"} sharing location
+          {activeLocations.length} member
+          {activeLocations.length === 1 ? "" : "s"} sharing location
         </Text>
       </View>
 
@@ -127,7 +144,7 @@ export default function GroupMapScreen() {
           longitudeDelta: 0.08,
         }}
       >
-        {locations.map((item) => (
+        {activeLocations.map((item) => (
           <Marker
             key={item.userId}
             coordinate={{
@@ -147,7 +164,7 @@ export default function GroupMapScreen() {
       <View style={styles.memberPanel}>
         <Text style={styles.panelTitle}>Sharing Members</Text>
 
-        {locations.map((item) => (
+        {activeLocations.map((item) => (
           <View key={item.userId} style={styles.memberRow}>
             <View style={styles.avatar}>
               <Text style={styles.avatarText}>

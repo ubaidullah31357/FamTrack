@@ -6,7 +6,7 @@ export default function GroupLayout() {
       <Stack.Screen name="index" />
       <Stack.Screen name="create" />
       <Stack.Screen name="join" />
-      <Stack.Screen name="[groupId]" />
+      <Stack.Screen name="[groupId]/map" />
     </Stack>
   );
 }
