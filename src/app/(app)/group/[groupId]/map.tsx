@@ -177,6 +177,7 @@ export default function GroupMapScreen() {
 
 const styles = StyleSheet.create({
   container: {
+    marginTop: 30,
     flex: 1,
     backgroundColor: "#F4F7F0",
   },

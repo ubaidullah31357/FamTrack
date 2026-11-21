@@ -1,13 +1,10 @@
 import { Ionicons } from "@expo/vector-icons";
 import { Redirect, Tabs } from "expo-router";
-import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { useAuth } from "@/auth/auth-context";
 import { LocationTrackingProvider } from "@/context/LocationTrackingContext";
 
 function AppTabs() {
-  const insets = useSafeAreaInsets();
-
   return (
     <Tabs
       screenOptions={{
